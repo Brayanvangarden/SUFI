@@ -1,102 +1,57 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
-
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
-
-# Widget Preview related
-.widget_preview/
-
-# Flutter / Dart
+# Dart and Flutter dependencies and build output
 .dart_tool/
 .packages
-.pub-cache/
 .pub/
+.pub-cache/
 build/
-
-# Flutter generated files
+coverage/
 .flutter-plugins
 .flutter-plugins-dependencies
-.metadata
 
-# Android
+# Generated Flutter platform files
+**/doc/api/
+**/ios/Flutter/.last_build_id
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/Flutter.framework/
+ios/Flutter/Flutter.podspec
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.symlinks/
+ios/Runner/GeneratedPluginRegistrant.*
+macos/Pods/
+macos/Flutter/ephemeral/
+linux/flutter/ephemeral/
+windows/flutter/ephemeral/
+
+# Android local settings, build output, and signing keys
 android/.gradle/
 android/local.properties
 android/key.properties
 android/app/debug/
 android/app/profile/
 android/app/release/
+**/*.jks
+**/*.keystore
+.cxx/
 
-# iOS
-ios/Pods/
-ios/.symlinks/
-ios/Flutter/Flutter.framework
-ios/Flutter/Flutter.podspec
-ios/Flutter/Generated.xcconfig
-ios/Flutter/ephemeral/
-ios/Runner/GeneratedPluginRegistrant.*
-
-# macOS
-macos/Pods/
-macos/Flutter/ephemeral/
-
-# Linux
-linux/flutter/ephemeral/
-
-# Windows
-windows/flutter/ephemeral/
-
-# IDE
+# IDE files
 .idea/
 *.iml
-.vscode/
+*.ipr
+*.iws
+# Uncomment this if you do not want to version VS Code settings:
+# .vscode/
 
-# Coverage
-coverage/
-
-# Logs
+# Operating system and temporary files
+*.class
 *.log
-
-# OS files
+*.pyc
+*.swp
 .DS_Store
 Thumbs.db
+.atom/
+.build/
+.buildlog/
+.history/
+.widget_preview/

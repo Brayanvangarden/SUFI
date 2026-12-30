@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'edit_product_page.dart';
 import '../../../../app/theme/app_dimensions.dart';
@@ -6,18 +8,28 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../../../../shared/enums/stock_status.dart';
 import '../../../../shared/services/stock_status_calculator.dart';
 import '../../domain/entities/product.dart';
+import '../controllers/product_controller.dart';
 
-class ProductDetailPage extends StatelessWidget {
+class ProductDetailPage extends ConsumerWidget {
   final Product product;
 
   const ProductDetailPage({super.key, required this.product});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final products =
+        ref.watch(productControllerProvider).asData?.value ?? const <Product>[];
+    var currentProduct = product;
+    for (final item in products) {
+      if (item.id == product.id) {
+        currentProduct = item;
+        break;
+      }
+    }
     final status = const StockStatusCalculator().calculate(
-      currentQuantity: product.currentQuantity,
-      minimumQuantity: product.minimumQuantity,
-      optimalQuantity: product.optimalQuantity,
+      currentQuantity: currentProduct.currentQuantity,
+      minimumQuantity: currentProduct.minimumQuantity,
+      optimalQuantity: currentProduct.optimalQuantity,
     );
 
     return Scaffold(
@@ -27,13 +39,16 @@ class ProductDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(product.name, style: AppTextStyles.title),
+            Text(currentProduct.name, style: AppTextStyles.title),
 
             const SizedBox(height: AppDimensions.spacingSm),
 
-            if (product.description != null &&
-                product.description!.trim().isNotEmpty)
-              Text(product.description!, style: AppTextStyles.bodySecondary),
+            if (currentProduct.description != null &&
+                currentProduct.description!.trim().isNotEmpty)
+              Text(
+                currentProduct.description!,
+                style: AppTextStyles.bodySecondary,
+              ),
 
             const SizedBox(height: AppDimensions.spacingLg),
 
@@ -42,15 +57,18 @@ class ProductDetailPage extends StatelessWidget {
               children: [
                 _InfoRow(
                   label: 'Cantidad actual',
-                  value: '${product.currentQuantity} ${product.unit}',
+                  value:
+                      '${currentProduct.currentQuantity} ${currentProduct.unit}',
                 ),
                 _InfoRow(
                   label: 'Cantidad mínima',
-                  value: '${product.minimumQuantity} ${product.unit}',
+                  value:
+                      '${currentProduct.minimumQuantity} ${currentProduct.unit}',
                 ),
                 _InfoRow(
                   label: 'Cantidad óptima',
-                  value: '${product.optimalQuantity} ${product.unit}',
+                  value:
+                      '${currentProduct.optimalQuantity} ${currentProduct.unit}',
                 ),
               ],
             ),
@@ -76,8 +94,8 @@ class ProductDetailPage extends StatelessWidget {
               title: 'Precio',
               children: [
                 _InfoRow(
-                  label: 'Precio por ${product.unit}',
-                  value: '₡${product.price}',
+                  label: 'Precio por ${currentProduct.unit}',
+                  value: '₡${currentProduct.price}',
                 ),
               ],
             ),
@@ -86,12 +104,39 @@ class ProductDetailPage extends StatelessWidget {
 
             SizedBox(
               width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => context.push(
+                  '/products/movements/new?productId=${currentProduct.id}',
+                ),
+                icon: const Icon(Icons.swap_vert_circle_outlined),
+                label: const Text('Registrar movimiento'),
+              ),
+            ),
+
+            const SizedBox(height: AppDimensions.spacingSm),
+
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context.push(
+                  '/products/movements?productId=${currentProduct.id}',
+                ),
+                icon: const Icon(Icons.history),
+                label: const Text('Ver movimientos'),
+              ),
+            ),
+
+            const SizedBox(height: AppDimensions.spacingMd),
+
+            SizedBox(
+              width: double.infinity,
               height: AppDimensions.buttonHeight,
               child: FilledButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => EditProductPage(productId: product.id!),
+                      builder: (_) =>
+                          EditProductPage(productId: currentProduct.id!),
                     ),
                   );
                 },
