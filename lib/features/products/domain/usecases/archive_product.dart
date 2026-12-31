@@ -1,11 +1,11 @@
 import '../repositories/product_repository.dart';
 
-class DeleteProduct {
+class ArchiveProduct {
   final ProductRepository repository;
 
-  const DeleteProduct(this.repository);
+  const ArchiveProduct(this.repository);
 
   Future<void> call(int id) {
-    return repository.deleteProduct(id);
+    return repository.archiveProduct(id);
   }
 }

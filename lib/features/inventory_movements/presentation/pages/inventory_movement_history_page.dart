@@ -6,6 +6,8 @@ import '../../../../app/theme/app_dimensions.dart';
 import '../../../../shared/enums/movement_type.dart';
 import '../../../products/domain/entities/product.dart';
 import '../../../products/presentation/controllers/product_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_controller.dart';
+import '../../../../shared/utils/app_date_formatter.dart';
 import '../../domain/entities/inventory_movement.dart';
 import '../controllers/inventory_movement_controller.dart';
 
@@ -49,12 +51,11 @@ class _InventoryMovementHistoryPageState
     if (range != null) setState(() => _dateRange = range);
   }
 
-  String _dateLabel(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-
   @override
   Widget build(BuildContext context) {
-    final productsState = ref.watch(productControllerProvider);
+    final settings = ref.watch(appSettingsControllerProvider).asData?.value;
+    final dateFormat = settings?.dateFormat.pattern ?? 'dd/MM/yyyy';
+    final productsState = ref.watch(allProductsControllerProvider);
     final historyState = ref.watch(inventoryMovementHistoryProvider(_filters));
 
     return Scaffold(
@@ -96,7 +97,7 @@ class _InventoryMovementHistoryPageState
                         label: Text(
                           _dateRange == null
                               ? 'Filtrar fechas'
-                              : '${_dateLabel(_dateRange!.start)} – ${_dateLabel(_dateRange!.end)}',
+                              : '${formatAppDate(_dateRange!.start, dateFormat)} – ${formatAppDate(_dateRange!.end, dateFormat)}',
                         ),
                       ),
                       TextButton(
@@ -134,7 +135,7 @@ class _InventoryMovementHistoryPageState
                         ),
                         title: Text(movement.productName),
                         subtitle: Text(
-                          '${movement.type.label} · ${movement.quantity} ${movement.productUnit} · ${_dateLabel(movement.createdAt)}\n'
+                          '${movement.type.label} · ${movement.quantity} ${movement.productUnit} · ${formatAppDate(movement.createdAt, dateFormat)}\n'
                           '${movement.previousStock} → ${movement.newStock}',
                         ),
                         isThreeLine: true,

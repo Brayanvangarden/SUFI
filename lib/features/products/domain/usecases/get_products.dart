@@ -6,7 +6,7 @@ class GetProducts {
 
   const GetProducts(this.repository);
 
-  Future<List<Product>> call() {
-    return repository.getProducts();
+  Future<List<Product>> call({bool includeArchived = false}) {
+    return repository.getProducts(includeArchived: includeArchived);
   }
 }

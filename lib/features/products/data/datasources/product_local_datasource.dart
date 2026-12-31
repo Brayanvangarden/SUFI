@@ -16,6 +16,8 @@ class ProductLocalDataSource {
           db.ProductsCompanion.insert(
             name: product.name,
             description: Value(product.description),
+            brand: Value(product.brand),
+            expirationDate: Value(product.expirationDate),
             categoryId: Value(product.categoryId),
             currentQuantity: product.currentQuantity,
             optimalQuantity: product.optimalQuantity,
@@ -29,74 +31,25 @@ class ProductLocalDataSource {
         );
 
     final createdProduct = await getProductById(id);
-
     if (createdProduct == null) {
       throw StateError('No se pudo recuperar el producto creado.');
     }
-
     return createdProduct;
   }
 
   Future<ProductModel?> getProductById(int id) async {
     final query = database.select(database.products)
       ..where((product) => product.id.equals(id));
-
     final result = await query.getSingleOrNull();
-
-    if (result == null) {
-      return null;
-    }
-
-    return _toModel(result);
+    return result == null ? null : _toModel(result);
   }
 
-  Future<List<ProductModel>> getProducts() async {
-    var results = await database.select(database.products).get();
-
-    // Recover the demo data if the app was upgraded after the database had
-    // already been created without running the seed migration.
-    if (results.isEmpty) {
-      final now = DateTime.now();
-      await database.batch((batch) {
-        batch.insertAll(database.products, [
-          db.ProductsCompanion.insert(
-            name: 'Arroz',
-            description: const Value('Arroz blanco por kilogramo.'),
-            currentQuantity: 8,
-            optimalQuantity: 12,
-            minimumQuantity: 3,
-            price: 1500,
-            unit: 'kg',
-            createdAt: now,
-            updatedAt: now,
-          ),
-          db.ProductsCompanion.insert(
-            name: 'Frijoles',
-            description: const Value('Frijoles rojos por kilogramo.'),
-            currentQuantity: 5,
-            optimalQuantity: 10,
-            minimumQuantity: 2,
-            price: 1800,
-            unit: 'kg',
-            createdAt: now,
-            updatedAt: now,
-          ),
-          db.ProductsCompanion.insert(
-            name: 'Jabón',
-            description: const Value('Jabón de baño en barra.'),
-            currentQuantity: 6,
-            optimalQuantity: 12,
-            minimumQuantity: 3,
-            price: 900,
-            unit: 'unidad',
-            createdAt: now,
-            updatedAt: now,
-          ),
-        ]);
-      });
-      results = await database.select(database.products).get();
+  Future<List<ProductModel>> getProducts({bool includeArchived = false}) async {
+    final query = database.select(database.products);
+    if (!includeArchived) {
+      query.where((product) => product.isActive);
     }
-
+    final results = await query.get();
     return results.map(_toModel).toList();
   }
 
@@ -112,6 +65,8 @@ class ProductLocalDataSource {
             id: Value(product.id!),
             name: Value(product.name),
             description: Value(product.description),
+            brand: Value(product.brand),
+            expirationDate: Value(product.expirationDate),
             categoryId: Value(product.categoryId),
             currentQuantity: Value(product.currentQuantity),
             optimalQuantity: Value(product.optimalQuantity),
@@ -125,18 +80,25 @@ class ProductLocalDataSource {
         );
 
     final updatedProduct = await getProductById(product.id!);
-
     if (updatedProduct == null) {
       throw StateError('No se pudo recuperar el producto actualizado.');
     }
-
     return updatedProduct;
   }
 
-  Future<void> deleteProduct(int id) async {
-    await (database.delete(
-      database.products,
-    )..where((product) => product.id.equals(id))).go();
+  Future<void> archiveProduct(int id) async {
+    final changedRows =
+        await (database.update(
+          database.products,
+        )..where((product) => product.id.equals(id))).write(
+          db.ProductsCompanion(
+            isActive: const Value(false),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+    if (changedRows != 1) {
+      throw StateError('No se pudo archivar el producto.');
+    }
   }
 
   ProductModel _toModel(db.Product row) {
@@ -144,6 +106,8 @@ class ProductLocalDataSource {
       id: row.id,
       name: row.name,
       description: row.description,
+      brand: row.brand,
+      expirationDate: row.expirationDate,
       categoryId: row.categoryId,
       currentQuantity: row.currentQuantity,
       optimalQuantity: row.optimalQuantity,

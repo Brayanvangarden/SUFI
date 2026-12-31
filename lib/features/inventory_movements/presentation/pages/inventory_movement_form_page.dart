@@ -6,6 +6,8 @@ import '../../../../app/theme/app_dimensions.dart';
 import '../../../../shared/enums/movement_type.dart';
 import '../../../products/domain/entities/product.dart';
 import '../../../products/presentation/controllers/product_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_controller.dart';
+import '../../../../shared/utils/app_date_formatter.dart';
 import '../../domain/entities/inventory_movement.dart';
 import '../../domain/errors/inventory_movement_failure.dart';
 import '../controllers/inventory_movement_controller.dart';
@@ -135,6 +137,8 @@ class _InventoryMovementFormPageState
       switch (reason) {
         InventoryMovementFailureReason.invalidProduct =>
           'El producto seleccionado ya no está disponible.',
+        InventoryMovementFailureReason.archivedProduct =>
+          'No se pueden registrar movimientos para un producto archivado.',
         InventoryMovementFailureReason.invalidQuantity => 'La cantidad debe ser válida. Entradas y salidas deben ser mayores que cero; el ajuste puede ser cero.',
         InventoryMovementFailureReason.insufficientStock =>
           'No hay existencias suficientes para registrar esa salida.',
@@ -144,12 +148,10 @@ class _InventoryMovementFormPageState
         InventoryMovementFailureReason.concurrentStockChange => 'El stock cambió durante la operación. Actualiza la pantalla e inténtalo de nuevo.',
       };
 
-  String _dateLabel(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-
   @override
   Widget build(BuildContext context) {
     final productsState = ref.watch(productControllerProvider);
+    final settings = ref.watch(appSettingsControllerProvider).asData?.value;
     final isSaving = ref
         .watch(registerInventoryMovementControllerProvider)
         .isLoading;
@@ -229,8 +231,8 @@ class _InventoryMovementFormPageState
                           ? 'Existencia real (${selectedProduct.unit})'
                           : 'Cantidad (${selectedProduct.unit})',
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: settings?.allowDecimalQuantities ?? true,
                     ),
                     enabled: !isSaving,
                     validator: (value) {
@@ -243,6 +245,10 @@ class _InventoryMovementFormPageState
                       if (_type != MovementType.adjustment && quantity == 0) {
                         return 'La cantidad debe ser mayor que cero.';
                       }
+                      if (!(settings?.allowDecimalQuantities ?? true) &&
+                          quantity != quantity.truncateToDouble()) {
+                        return 'Esta configuración solo permite cantidades enteras.';
+                      }
                       return null;
                     },
                   ),
@@ -250,7 +256,9 @@ class _InventoryMovementFormPageState
                   OutlinedButton.icon(
                     onPressed: isSaving ? null : _selectDate,
                     icon: const Icon(Icons.calendar_month_outlined),
-                    label: Text('Fecha: ${_dateLabel(_movementDate)}'),
+                    label: Text(
+                      'Fecha: ${formatAppDate(_movementDate, settings?.dateFormat.pattern ?? 'dd/MM/yyyy')}',
+                    ),
                   ),
                   const SizedBox(height: AppDimensions.spacingMd),
                   TextFormField(

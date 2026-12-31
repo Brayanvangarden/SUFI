@@ -8,6 +8,7 @@ import 'package:sufi/features/inventory_movements/domain/entities/inventory_move
 import 'package:sufi/features/inventory_movements/domain/errors/inventory_movement_failure.dart';
 import 'package:sufi/features/inventory_movements/domain/services/inventory_movement_calculator.dart';
 import 'package:sufi/features/inventory_movements/presentation/controllers/inventory_movement_controller.dart';
+import 'package:sufi/features/products/data/datasources/product_local_datasource.dart';
 import 'package:sufi/features/products/presentation/controllers/product_controller.dart';
 import 'package:sufi/shared/enums/movement_type.dart';
 
@@ -60,6 +61,15 @@ void main() {
     expect(movement.previousStock, 8);
     expect(movement.newStock, 11);
     expect(await riceStock(), 11);
+  });
+
+  test('getProducts deja vacía una tabla sin productos de ejemplo', () async {
+    await database.delete(database.products).go();
+
+    final products = await ProductLocalDataSource(database).getProducts();
+
+    expect(products, isEmpty);
+    expect(await database.select(database.products).get(), isEmpty);
   });
 
   test('salida registra movimiento y reduce existencias', () async {
@@ -257,17 +267,33 @@ void main() {
     expect(await riceStock(), movement.newStock);
   });
 
-  test('no permite borrar un producto que conserva historial', () async {
+  test('archivar conserva el historial y bloquea nuevos movimientos', () async {
     await dataSource.register(request(quantity: 1));
+    await ProductLocalDataSource(database).archiveProduct(riceId);
 
-    await expectLater(
-      (database.delete(
-        database.products,
-      )..where((product) => product.id.equals(riceId))).go(),
-      throwsA(anything),
+    final activeProducts = await ProductLocalDataSource(database).getProducts();
+    final allProducts = await ProductLocalDataSource(database)
+        .getProducts(includeArchived: true);
+    final history = await dataSource.getMovements(
+      InventoryMovementFilters(productId: riceId),
     );
 
-    expect(await riceStock(), 9);
+    expect(activeProducts.any((product) => product.id == riceId), isFalse);
+    expect(
+      allProducts.singleWhere((product) => product.id == riceId).isActive,
+      isFalse,
+    );
+    expect(history.single.productName, 'Arroz');
+    await expectLater(
+      dataSource.register(request(quantity: 1)),
+      throwsA(
+        isA<InventoryMovementFailure>().having(
+          (failure) => failure.reason,
+          'reason',
+          InventoryMovementFailureReason.archivedProduct,
+        ),
+      ),
+    );
     expect(
       await database.select(database.inventoryMovements).get(),
       hasLength(1),
@@ -316,11 +342,277 @@ void main() {
           .select(legacyDatabase.inventoryMovements)
           .get();
 
-      expect(migratedProducts, hasLength(1));
-      expect(migratedProducts.single.id, 42);
-      expect(migratedProducts.single.name, 'Producto existente');
-      expect(migratedProducts.single.currentQuantity, 4);
+      expect(migratedProducts, hasLength(11));
+      final existingProduct = migratedProducts.singleWhere(
+        (product) => product.id == 42,
+      );
+      expect(existingProduct.name, 'Producto existente');
+      expect(existingProduct.currentQuantity, 4);
+      expect(
+        migratedProducts.map((product) => product.name),
+        containsAll([
+          'Leche',
+          'Café',
+          'Huevos',
+          'Banano',
+          'Tomates',
+          'Pasta',
+          'Pañales',
+          'Mantequilla',
+          'Atún',
+          'Gel de baño',
+        ]),
+      );
       expect(movements, isEmpty);
+    },
+  );
+
+  test(
+    'migración de datos desde versión 3 conserva productos e historial',
+    () async {
+      await database.close();
+      final legacyDatabase = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDatabase) {
+            rawDatabase.execute('''
+            CREATE TABLE products (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              description TEXT,
+              category_id INTEGER,
+              current_quantity REAL NOT NULL,
+              optimal_quantity REAL NOT NULL,
+              minimum_quantity REAL NOT NULL,
+              price INTEGER NOT NULL,
+              unit TEXT NOT NULL,
+              is_active INTEGER NOT NULL DEFAULT 1,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+            rawDatabase.execute('''
+            CREATE TABLE inventory_movements (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+              movement_type TEXT NOT NULL,
+              quantity REAL NOT NULL,
+              previous_stock REAL NOT NULL,
+              new_stock REAL NOT NULL,
+              description TEXT,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+            rawDatabase.execute('''
+            INSERT INTO products (
+              id, name, current_quantity, optimal_quantity, minimum_quantity,
+              price, unit, created_at, updated_at
+            ) VALUES (42, 'Producto existente', 4, 8, 2, 1000, 'unidad', 1, 1)
+          ''');
+            rawDatabase.execute('''
+            INSERT INTO products (
+              id, name, current_quantity, optimal_quantity, minimum_quantity,
+              price, unit, created_at, updated_at
+            ) VALUES (43, 'Leche', 4, 6, 2, 950, 'L', 1, 1)
+          ''');
+            rawDatabase.execute('''
+            INSERT INTO inventory_movements (
+              id, product_id, movement_type, quantity, previous_stock,
+              new_stock, description, created_at
+            ) VALUES (7, 42, 'entry', 1, 3, 4, 'existente', 1)
+          ''');
+            rawDatabase.execute('PRAGMA user_version = 3');
+          },
+        ),
+      );
+      database = legacyDatabase;
+
+      final products = await legacyDatabase
+          .select(legacyDatabase.products)
+          .get();
+      final movements = await legacyDatabase
+          .select(legacyDatabase.inventoryMovements)
+          .get();
+
+      expect(products, hasLength(11));
+      expect(
+        products.singleWhere((product) => product.id == 42).currentQuantity,
+        4,
+      );
+      final existingMilk = products.singleWhere(
+        (product) => product.name == 'Leche',
+      );
+      expect(existingMilk.id, 43);
+      expect(existingMilk.currentQuantity, 4);
+      expect(movements, hasLength(1));
+      expect(movements.single.id, 7);
+      expect(movements.single.productId, 42);
+    },
+  );
+
+  test('migración desde versión 4 agrega ejemplos y conserva datos', () async {
+    await database.close();
+    final legacyDatabase = AppDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (rawDatabase) {
+          rawDatabase.execute('''
+            CREATE TABLE products (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              description TEXT,
+              category_id INTEGER,
+              current_quantity REAL NOT NULL,
+              optimal_quantity REAL NOT NULL,
+              minimum_quantity REAL NOT NULL,
+              price INTEGER NOT NULL,
+              unit TEXT NOT NULL,
+              is_active INTEGER NOT NULL DEFAULT 1,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          rawDatabase.execute('''
+            CREATE TABLE inventory_movements (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+              movement_type TEXT NOT NULL,
+              quantity REAL NOT NULL,
+              previous_stock REAL NOT NULL,
+              new_stock REAL NOT NULL,
+              description TEXT,
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          rawDatabase.execute('''
+            INSERT INTO products (
+              id, name, current_quantity, optimal_quantity, minimum_quantity,
+              price, unit, created_at, updated_at
+            ) VALUES (42, 'Producto existente', 4, 8, 2, 1000, 'unidad', 1, 1)
+          ''');
+          rawDatabase.execute('''
+            INSERT INTO products (
+              id, name, current_quantity, optimal_quantity, minimum_quantity,
+              price, unit, created_at, updated_at
+            ) VALUES (43, 'Atún', 7, 8, 2, 950, 'lata', 1, 1)
+          ''');
+          rawDatabase.execute('''
+            INSERT INTO inventory_movements (
+              id, product_id, movement_type, quantity, previous_stock,
+              new_stock, description, created_at
+            ) VALUES (7, 42, 'entry', 1, 3, 4, 'existente', 1)
+          ''');
+          rawDatabase.execute('PRAGMA user_version = 4');
+        },
+      ),
+    );
+    database = legacyDatabase;
+
+    final products = await legacyDatabase.select(legacyDatabase.products).get();
+    final movements = await legacyDatabase
+        .select(legacyDatabase.inventoryMovements)
+        .get();
+
+    expect(products, hasLength(5));
+    expect(
+      products.map((product) => product.name),
+      containsAll([
+        'Producto existente',
+        'Atún',
+        'Pañales',
+        'Mantequilla',
+        'Gel de baño',
+      ]),
+    );
+    expect(products.singleWhere((product) => product.name == 'Atún').id, 43);
+    expect(
+      products.singleWhere((product) => product.name == 'Atún').currentQuantity,
+      7,
+    );
+    expect(movements, hasLength(1));
+    expect(movements.single.id, 7);
+  });
+
+  test(
+    'migración desde versión 5 agrega ejemplos sin sobrescribir productos',
+    () async {
+      await database.close();
+      final legacyDatabase = AppDatabase.forTesting(
+        NativeDatabase.memory(
+          setup: (rawDatabase) {
+            rawDatabase.execute('''
+              CREATE TABLE products (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT,
+                category_id INTEGER,
+                current_quantity REAL NOT NULL,
+                optimal_quantity REAL NOT NULL,
+                minimum_quantity REAL NOT NULL,
+                price INTEGER NOT NULL,
+                unit TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            rawDatabase.execute('''
+              CREATE TABLE inventory_movements (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+                movement_type TEXT NOT NULL,
+                quantity REAL NOT NULL,
+                previous_stock REAL NOT NULL,
+                new_stock REAL NOT NULL,
+                description TEXT,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            rawDatabase.execute('''
+              INSERT INTO products (
+                id, name, current_quantity, optimal_quantity, minimum_quantity,
+                price, unit, created_at, updated_at
+              ) VALUES (42, 'Producto existente', 4, 8, 2, 1000, 'unidad', 1, 1)
+            ''');
+            rawDatabase.execute('''
+              INSERT INTO products (
+                id, name, current_quantity, optimal_quantity, minimum_quantity,
+                price, unit, created_at, updated_at
+              ) VALUES (43, 'Mantequilla', 4, 6, 2, 1800, 'unidad', 1, 1)
+            ''');
+            rawDatabase.execute('PRAGMA user_version = 5');
+          },
+        ),
+      );
+      database = legacyDatabase;
+
+      final products = await legacyDatabase
+          .select(legacyDatabase.products)
+          .get();
+      final visibleProducts = await ProductLocalDataSource(legacyDatabase)
+          .getProducts();
+
+      expect(products, hasLength(5));
+      expect(
+        products.map((product) => product.name),
+        containsAll([
+          'Producto existente',
+          'Pañales',
+          'Mantequilla',
+          'Atún',
+          'Gel de baño',
+        ]),
+      );
+      expect(
+        products.singleWhere((product) => product.id == 42).currentQuantity,
+        4,
+      );
+      expect(
+        products.singleWhere((product) => product.name == 'Mantequilla').id,
+        43,
+      );
+      expect(
+        visibleProducts.map((product) => product.name),
+        contains('Pañales'),
+      );
     },
   );
 

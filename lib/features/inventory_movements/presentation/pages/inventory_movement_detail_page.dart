@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../../../../shared/utils/app_date_formatter.dart';
 import '../../domain/entities/inventory_movement.dart';
 import '../controllers/inventory_movement_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_controller.dart';
 
 class InventoryMovementDetailPage extends ConsumerWidget {
   final int movementId;
@@ -16,6 +18,7 @@ class InventoryMovementDetailPage extends ConsumerWidget {
     final movementState = ref.watch(
       inventoryMovementDetailProvider(movementId),
     );
+    final settings = ref.watch(appSettingsControllerProvider).asData?.value;
     return Scaffold(
       appBar: AppBar(title: const Text('Detalle del movimiento')),
       body: movementState.when(
@@ -26,7 +29,10 @@ class InventoryMovementDetailPage extends ConsumerWidget {
           if (movement == null) {
             return const Center(child: Text('Movimiento no encontrado.'));
           }
-          return _MovementDetails(movement: movement);
+          return _MovementDetails(
+            movement: movement,
+            dateFormat: settings?.dateFormat.pattern ?? 'dd/MM/yyyy',
+          );
         },
       ),
     );
@@ -35,8 +41,9 @@ class InventoryMovementDetailPage extends ConsumerWidget {
 
 class _MovementDetails extends StatelessWidget {
   final InventoryMovement movement;
+  final String dateFormat;
 
-  const _MovementDetails({required this.movement});
+  const _MovementDetails({required this.movement, required this.dateFormat});
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +73,8 @@ class _MovementDetails extends StatelessWidget {
                 ),
                 _DetailRow(
                   label: 'Fecha',
-                  value: _formatDate(movement.createdAt),
+                  value:
+                      '${formatAppDate(movement.createdAt, dateFormat)} ${movement.createdAt.hour.toString().padLeft(2, '0')}:${movement.createdAt.minute.toString().padLeft(2, '0')}',
                 ),
                 _DetailRow(
                   label: 'Observación',
@@ -86,9 +94,6 @@ class _MovementDetails extends StatelessWidget {
       ],
     );
   }
-
-  String _formatDate(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 }
 
 class _DetailRow extends StatelessWidget {

@@ -2,21 +2,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../domain/entities/product.dart';
+import '../models/product_save_result.dart';
 
 final createProductControllerProvider =
-    AsyncNotifierProvider<CreateProductController, Product?>(
+    AsyncNotifierProvider<CreateProductController, ProductSaveResult?>(
       CreateProductController.new,
     );
 
-class CreateProductController extends AsyncNotifier<Product?> {
+class CreateProductController extends AsyncNotifier<ProductSaveResult?> {
   @override
-  Future<Product?> build() async {
+  Future<ProductSaveResult?> build() async {
     return null;
   }
 
-  Future<Product?> createProduct({
+  Future<ProductSaveResult?> createProduct({
     required String name,
     String? description,
+    String? brand,
+    DateTime? expirationDate,
     int? categoryId,
     required double currentQuantity,
     required double optimalQuantity,
@@ -31,6 +34,8 @@ class CreateProductController extends AsyncNotifier<Product?> {
     final product = Product(
       name: name,
       description: description,
+      brand: brand,
+      expirationDate: expirationDate,
       categoryId: categoryId,
       currentQuantity: currentQuantity,
       optimalQuantity: optimalQuantity,
@@ -42,16 +47,25 @@ class CreateProductController extends AsyncNotifier<Product?> {
       updatedAt: now,
     );
 
-    final result = await AsyncValue.guard(
-      () => ref.read(createProductProvider).call(product),
-    );
+    final result = await AsyncValue.guard(() async {
+      final createdProduct = await ref
+          .read(createProductProvider)
+          .call(product);
+      final reminderStatus = await ref
+          .read(productExpiryReminderProvider)
+          .sync(createdProduct);
+      return ProductSaveResult(
+        product: createdProduct,
+        reminderStatus: reminderStatus,
+      );
+    });
 
     state = result;
 
     return result.when(
-      data: (product) => product,
+      data: (result) => result,
       loading: () => null,
-      error: (_,_) => null,
+      error: (_, _) => null,
     );
   }
 }

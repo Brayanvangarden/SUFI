@@ -7,8 +7,10 @@ import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../shared/enums/stock_status.dart';
 import '../../../../shared/services/stock_status_calculator.dart';
+import '../../../../shared/utils/app_date_formatter.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/product_controller.dart';
+import '../../../settings/presentation/controllers/app_settings_controller.dart';
 
 class ProductDetailPage extends ConsumerWidget {
   final Product product;
@@ -17,6 +19,7 @@ class ProductDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsControllerProvider).asData?.value;
     final products =
         ref.watch(productControllerProvider).asData?.value ?? const <Product>[];
     var currentProduct = product;
@@ -30,6 +33,8 @@ class ProductDetailPage extends ConsumerWidget {
       currentQuantity: currentProduct.currentQuantity,
       minimumQuantity: currentProduct.minimumQuantity,
       optimalQuantity: currentProduct.optimalQuantity,
+      lowStockPercent: settings?.lowStockPercent,
+      criticalStockPercent: settings?.criticalStockPercent,
     );
 
     return Scaffold(
@@ -40,6 +45,15 @@ class ProductDetailPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(currentProduct.name, style: AppTextStyles.title),
+
+            const SizedBox(height: AppDimensions.spacingSm),
+
+            if (currentProduct.brand != null &&
+                currentProduct.brand!.trim().isNotEmpty)
+              Text(
+                'Marca: ${currentProduct.brand!.trim()}',
+                style: AppTextStyles.bodySecondary,
+              ),
 
             const SizedBox(height: AppDimensions.spacingSm),
 
@@ -69,6 +83,15 @@ class ProductDetailPage extends ConsumerWidget {
                   label: 'Cantidad óptima',
                   value:
                       '${currentProduct.optimalQuantity} ${currentProduct.unit}',
+                ),
+                _InfoRow(
+                  label: 'Vencimiento',
+                  value: currentProduct.expirationDate == null
+                      ? 'Sin fecha'
+                      : formatAppDate(
+                          currentProduct.expirationDate!,
+                          settings?.dateFormat.pattern ?? 'dd/MM/yyyy',
+                        ),
                 ),
               ],
             ),
@@ -154,6 +177,7 @@ class ProductDetailPage extends ConsumerWidget {
     return switch (status) {
       StockStatus.sufficient => 'Suficiente',
       StockStatus.low => 'Cantidad baja',
+      StockStatus.runningLow => 'Queda poco',
       StockStatus.outOfStock => 'Agotado',
     };
   }
@@ -213,6 +237,7 @@ class _StockIndicator extends StatelessWidget {
     final color = switch (status) {
       StockStatus.sufficient => Theme.of(context).colorScheme.primary,
       StockStatus.low => Colors.orange,
+      StockStatus.runningLow => Colors.orange,
       StockStatus.outOfStock => Colors.red,
     };
 

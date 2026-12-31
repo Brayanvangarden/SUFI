@@ -31,6 +31,11 @@ class InventoryMovementLocalDataSource {
           InventoryMovementFailureReason.invalidProduct,
         );
       }
+      if (!currentProduct.isActive) {
+        throw const InventoryMovementFailure(
+          InventoryMovementFailureReason.archivedProduct,
+        );
+      }
 
       final calculation = calculator.calculate(
         type: request.type,

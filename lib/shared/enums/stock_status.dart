@@ -1,5 +1,1 @@
-enum StockStatus {
-  sufficient,
-  low,
-  outOfStock,
-}
+enum StockStatus { sufficient, low, runningLow, outOfStock }

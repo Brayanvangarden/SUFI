@@ -7,44 +7,92 @@ void main() {
   group('StockStatusCalculator', () {
     const calculator = StockStatusCalculator();
 
-    test('debe devolver outOfStock cuando la cantidad actual es 0', () {
-      final result = calculator.calculate(
-        currentQuantity: 0,
-        minimumQuantity: 1,
-        optimalQuantity: 5,
+    test('cero se clasifica como agotado incluso con mínima cero', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 0,
+          minimumQuantity: 0,
+          optimalQuantity: 5,
+        ),
+        StockStatus.outOfStock,
       );
-
-      expect(result, StockStatus.outOfStock);
     });
 
-    test('debe devolver low cuando está por debajo del mínimo', () {
-      final result = calculator.calculate(
-        currentQuantity: 0.5,
-        minimumQuantity: 1,
-        optimalQuantity: 5,
+    test('cantidad menor que la mínima requiere reposición', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 0.99,
+          minimumQuantity: 1,
+          optimalQuantity: 5,
+        ),
+        StockStatus.low,
       );
-
-      expect(result, StockStatus.low);
     });
 
-    test('debe devolver sufficient cuando alcanza el mínimo', () {
-      final result = calculator.calculate(
-        currentQuantity: 1,
-        minimumQuantity: 1,
-        optimalQuantity: 5,
+    test('cantidad igual a la mínima queda en la sección opcional', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 1,
+          minimumQuantity: 1,
+          optimalQuantity: 5,
+        ),
+        StockStatus.runningLow,
       );
-
-      expect(result, StockStatus.sufficient);
     });
 
-    test('debe devolver sufficient cuando supera el mínimo', () {
-      final result = calculator.calculate(
-        currentQuantity: 4,
-        minimumQuantity: 1,
-        optimalQuantity: 5,
+    test('el punto medio se incluye en queda poco', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 3,
+          minimumQuantity: 1,
+          optimalQuantity: 5,
+        ),
+        StockStatus.runningLow,
       );
+    });
 
-      expect(result, StockStatus.sufficient);
+    test('por encima del punto medio no aparece en ninguna sección', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 3.01,
+          minimumQuantity: 1,
+          optimalQuantity: 5,
+        ),
+        StockStatus.sufficient,
+      );
+    });
+
+    test('mínima igual a óptima no crea una sección opcional', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 4,
+          minimumQuantity: 4,
+          optimalQuantity: 4,
+        ),
+        StockStatus.sufficient,
+      );
+    });
+
+    test('por debajo de óptimo igual a mínima todavía hace falta', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 3.99,
+          minimumQuantity: 4,
+          optimalQuantity: 4,
+        ),
+        StockStatus.low,
+      );
+    });
+
+    test('cantidad igual a óptima es suficiente', () {
+      expect(
+        calculator.calculate(
+          currentQuantity: 5,
+          minimumQuantity: 1,
+          optimalQuantity: 5,
+        ),
+        StockStatus.sufficient,
+      );
     });
   });
 }

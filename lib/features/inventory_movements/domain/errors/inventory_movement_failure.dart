@@ -1,5 +1,6 @@
 enum InventoryMovementFailureReason {
   invalidProduct,
+  archivedProduct,
   invalidQuantity,
   insufficientStock,
   adjustmentReasonRequired,
