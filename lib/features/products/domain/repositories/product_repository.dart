@@ -5,9 +5,9 @@ abstract class ProductRepository {
 
   Future<Product?> getProductById(int id);
 
-  Future<List<Product>> getProducts();
+  Future<List<Product>> getProducts({bool includeArchived = false});
 
   Future<Product> updateProduct(Product product);
 
-  Future<void> deleteProduct(int id);
+  Future<void> archiveProduct(int id);
 }

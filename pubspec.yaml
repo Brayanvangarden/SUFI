@@ -39,7 +39,14 @@ dependencies:
   go_router: ^18.0.1
   drift: ^2.34.4
   drift_flutter: ^0.3.1
-
+  share_plus: ^13.3.1
+  flutter_local_notifications: ^20.0.0
+  timezone: ^0.10.1
+  flutter_timezone: ^5.1.1
+  file_picker: ^13.6.3
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
+  sqlite3: ^3.9.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -52,6 +59,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.34.6
   build_runner: ^2.16.1
+  flutter_launcher_icons: 0.14.4
+  flutter_native_splash: 2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -96,3 +105,30 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  image_path: assets/images/logo/sufi_launcher.png
+  adaptive_icon_background: "#2E7D32"
+  adaptive_icon_foreground: assets/images/logo/sufi_wordmark_white.png
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: assets/images/logo/sufi_wordmark_white.png
+  min_sdk_android: 21
+
+flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: "#2E7D32"
+  color_dark: "#2E7D32"
+  image: assets/images/logo/sufi_wordmark_white.png
+  image_dark: assets/images/logo/sufi_wordmark_white.png
+  android_gravity: center
+  fullscreen: false
+  android_12:
+    color: "#2E7D32"
+    color_dark: "#2E7D32"
+    image: assets/images/logo/sufi_wordmark_white.png
+    image_dark: assets/images/logo/sufi_wordmark_white.png
+    icon_background_color: "#2E7D32"
+    icon_background_color_dark: "#2E7D32"

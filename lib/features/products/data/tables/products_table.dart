@@ -7,6 +7,10 @@ class Products extends Table {
 
   TextColumn get description => text().nullable()();
 
+  TextColumn get brand => text().nullable()();
+
+  DateTimeColumn get expirationDate => dateTime().nullable()();
+
   IntColumn get categoryId => integer().nullable()();
 
   RealColumn get currentQuantity => real()();

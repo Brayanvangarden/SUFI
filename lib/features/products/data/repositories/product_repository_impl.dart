@@ -18,8 +18,8 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   @override
-  Future<List<Product>> getProducts() {
-    return localDataSource.getProducts();
+  Future<List<Product>> getProducts({bool includeArchived = false}) {
+    return localDataSource.getProducts(includeArchived: includeArchived);
   }
 
   @override
@@ -28,7 +28,7 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(int id) {
-    return localDataSource.deleteProduct(id);
+  Future<void> archiveProduct(int id) {
+    return localDataSource.archiveProduct(id);
   }
 }
